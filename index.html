@@ -181,6 +181,21 @@ ol.steps b{color:var(--acc2)}
 @media(max-width:900px){.c3d{height:300px}}
 .svgbox{background:#f7f9fc;border-radius:12px;padding:6px;overflow-x:auto;max-width:100%}
 .svgbox svg{display:block;min-width:520px;width:100%;height:auto;max-width:none}
+.svgbox{position:relative;cursor:zoom-in}
+.svgbox .lupa{position:absolute;right:8px;bottom:8px;background:rgba(15,34,55,.82);color:#e6edf7;
+  font-size:11.5px;border-radius:8px;padding:4px 8px;pointer-events:none}
+/* Telefon: rysunek miesci sie w calosci (wczesniej byl uciety i V2 nie bylo widac),
+   a szczegoly ogladasz po stuknieciu — na pelnym ekranie, z przewijaniem i powiekszaniem. */
+@media(max-width:640px){ .svgbox svg{min-width:0} }
+@media(min-width:641px){ .svgbox .lupa{display:none} }
+.svgfull{position:fixed;top:0;right:0;bottom:0;left:0;z-index:60;background:#0b1220;display:flex;flex-direction:column}
+.svgfull .bar{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);
+  padding:calc(10px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 10px calc(14px + env(safe-area-inset-left))}
+.svgfull .bar b{flex:1;font-size:14px}
+.svgfull .sc{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;background:#f7f9fc;
+  padding:10px 10px calc(10px + env(safe-area-inset-bottom))}
+.svgfull svg{display:block;width:1000px;max-width:none;height:auto}
+body.nofull{overflow:hidden}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--dim);margin-top:8px}
 .legend i{display:inline-block;width:22px;height:0;border-top:3px solid;vertical-align:middle;margin-right:5px}
 
@@ -232,6 +247,26 @@ body.teren .btn{padding:13px 17px;font-size:15px}
 body.teren .note{font-size:14px;color:#a8bbd2}
 body.teren .card h2{font-size:15.5px}
 body.teren .c3d{height:300px}
+
+/* Safari (iPhone) rysuje liste wyboru po swojemu: jasnoszare tlo systemowe,
+   a nasz jasny tekst zostawal na nim prawie niewidoczny. Wylaczamy wyglad
+   systemowy i rysujemy wlasna strzalke. Przyciski i pola dziedzicza czcionke
+   aplikacji — WebKit dawal im domyslna, inna czcionke. */
+button,input,select,textarea{font-family:inherit}
+select{-webkit-appearance:none;-moz-appearance:none;appearance:none}
+.f select,.krok .f select{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2393a4bd' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 13px center;background-size:13px 9px;padding-right:38px}
+select option{background:#0a1524;color:#e6edf7}
+
+/* Na ekranach dotykowych kazde pole musi miec co najmniej 16 px — inaczej
+   Safari na iPhonie przybliza strone przy kazdym stuknieciu w pole.
+   Musi stac PO zwyklych regulach pol, inaczej zostaje nadpisane. */
+@media (pointer:coarse){
+  .krok .f input,.krok .f select{font-size:16px}
+  .kpi input.mini, table.plan input.mini{font-size:16px;width:80px;padding:4px 7px}
+  input.opis{min-width:160px}
+}
 
 @media print{
   /* Wydruk na budowe: bialy papier, czarny tekst, kolor tylko tam gdzie
@@ -285,6 +320,7 @@ body.teren .c3d{height:300px}
 
   .svgbox{background:#fff!important;border:1px solid #c3cbd5;padding:1mm;overflow:visible!important}
   .svgbox svg{min-width:0!important;width:100%!important}
+  .svgbox .lupa,.svgfull{display:none!important}
 
   .note{background:#f6f8fa!important;border:1px solid #c3cbd5!important;color:#222!important;font-size:9pt}
   .warn{background:#fff8e6!important;border:1px solid #b58a1b!important;color:#5a4200!important}
@@ -476,7 +512,10 @@ function fmtH(mm){ return fmt(mm,1); }
 function toMM(v){ return v*U[UNIT].f; }        // wartosc z pola -> mm
 function fromMM(mm){ return mm/U[UNIT].f; }    // mm -> wartosc do pola
 function num(s){ if(s===''||s===null||s===undefined) return NaN;
-  return parseFloat(String(s).replace(',','.')); }
+  // "1 500" (spacja tysiecy) dawalo wczesniej 1 — parseFloat konczy na spacji
+  let t=String(s).replace(/[\s\u00a0\u2009\u202f]/g,'');
+  if(t.indexOf(',')>=0 && t.indexOf('.')>=0) t=t.replace(/\./g,'');   // 1.500,5
+  return parseFloat(t.replace(',','.')); }
 
 /* ============ MODEL 1: OFFSET PIONOWY (zjazd / wzniesienie) ==========
    Giecie w plaszczyznie pionowej -> V wycinamy w BURTACH, dno gnie sie caloscia.
@@ -2026,7 +2065,7 @@ MODULES['trasa']={
     const zgnij=function(kat, pl, znak, etykieta){
       const baza=(pl==='h')? W : h;
       const c=coef(Math.abs(kat));
-      marks.push({pos:cur, notch:baza*c.kNotch, gdzie:(pl==='h'?'dno':'burta'),
+      marks.push({pos:cur, notch:baza*c.kNotch, baza:baza, gdzie:(pl==='h'?'dno':'burta'),
                   dir:(znak>0?'up':'down'), tag:'V'+(marks.length+1),
                   label:etykieta, kat:Math.abs(kat), pl:pl});
       if(pl==='h') az+=znak*kat; else nach+=znak*kat;
@@ -2086,15 +2125,7 @@ MODULES['trasa']={
     if(v.after>0) idz(v.after);
     const total=cur;
 
-    // kontrola: czy wyciecia sie nie schodza
-    for(let i=1;i<marks.length;i++){
-      const d=marks[i].pos-marks[i-1].pos;
-      const need=(marks[i].notch+marks[i-1].notch)/2;
-      if(d<need-0.001 && marks[i].gdzie===marks[i-1].gdzie){
-        warns.push('Linie <b>'+marks[i-1].tag+'</b> i <b>'+marks[i].tag+'</b> sa za blisko ('+fmt(d)+
-          ' '+ul()+'), same wyciecia zajmuja '+fmt(need)+'. Wydluz odcinek miedzy zdarzeniami albo zmniejsz kat.');
-      }
-    }
+    // zachodzenie wyciec sprawdza wspolna kontrola (checkPlan) — tu bylo podwojnie
     if(!kroki.length) warns.push('Dodaj pierwsze zdarzenie przyciskiem ponizej — np. odcinek prosty, potem przeszkode.');
 
     const wDnie=marks.filter(function(m){return m.gdzie==='dno';}).length;
@@ -2471,7 +2502,10 @@ function View3D(canvas, build, onEdit){
         else if(m.type==='tag'){ ujmij(m.p); }
       });
       const dw=Math.max(1,mxx-mnx), dh=Math.max(1,mxy-mny);
-      const k=Math.min((w*0.90)/dw, (hh*0.90)/dh);
+      // etykieta wymiaru ma ok. 80 px szerokosci, a liczymy tylko jej srodek —
+      // zostawiamy na nia margines, inaczej "wys. 300" wychodzilo poza ramke
+      const padX=SHOWDIMS? 44 : 0, padY=SHOWDIMS? 14 : 0;
+      const k=Math.min(Math.max(0.05,(w*0.92-2*padX))/dw, Math.max(0.05,(hh*0.92-2*padY))/dh);
       st.fit=st.fit*k;
       st.cx=(w/2-(mnx+mxx)/2)*k;
       st.cy=(hh/2-(mny+mxy)/2)*k;
@@ -2755,6 +2789,7 @@ function tileModel(id){
 }
 
 const WYMIAR_PROFILU={W:1,h:1,W1:1,h1:1,W2:1,h2:1,W3:1};
+const WERSJA_APP='27.11.2026';   // build.py wpisuje date budowania
 function czyIphoneWSafari(){
   try{
     const ios=/iPhone|iPad|iPod/.test(navigator.userAgent) ||
@@ -2777,7 +2812,7 @@ function odswiezStatusOffline(){
     txt='Zapisuje kalkulator w urzadzeniu do pracy bez internetu…';
   }
   el.className='offline '+cls;
-  el.innerHTML='<i></i><span>'+txt+'</span>';
+  el.innerHTML='<i></i><span>'+txt+' <span style="opacity:.6">&middot; wersja '+WERSJA_APP+'</span></span>';
 }
 function renderHome(){
   const groups={};
@@ -2810,7 +2845,8 @@ function renderHome(){
   if(czyIphoneWSafari()){
     s+='<div class="install" style="margin-top:16px"><b>Zainstaluj na iPhonie, zeby dzialal bez internetu:</b> '+
        'na dole Safari stuknij <b>Udostepnij</b> (kwadrat ze strzalka w gore) &rarr; <b>Do ekranu poczatkowego</b> &rarr; <b>Dodaj</b>. '+
-       'Ikona &bdquo;Trasy kablowe&rdquo; otwiera kalkulator na caly ekran, takze bez zasiegu.</div>';
+       'Potem <b>raz otworz go z nowej ikony, poki masz internet</b> &mdash; ikona ma wlasna pamiec i wtedy zapisuje sie w telefonie '+
+       '(zielona kropka na dole menu). Od tej chwili dziala bez zasiegu.</div>';
   }
   s+='<div class="btnrow" style="margin-top:16px">'+
      '<button class="btn" id="expSet">Kopiuj moje ustawienia</button>'+
@@ -3000,11 +3036,16 @@ function checkPlan(r, theta){
   if(!r || !r.marks || !r.marks.length) return out;
   const band=r.band||0;
   const cut=r.marks.filter(function(m){return m.notch>0;});
-  if(band>0 && cut.length){
-    const maxN=Math.max.apply(null, cut.map(function(m){return m.notch;}));
-    if(maxN>band){
-      const half=(theta&&isFinite(theta))? (theta/2) : null;
-      out.push('Wyciecie V ma '+fmt(maxN)+' '+ul()+', a material w tym miejscu tylko '+fmt(band)+' '+ul()+
+  // linia moze miec wlasna baze (trasa zlozona: V w dnie liczymy do szerokosci
+  // dna, V w burtach do wysokosci burty) — wczesniej wszystko szlo do burty
+  const zaSzerokie=cut.filter(function(m){ const b=m.baza||band; return b>0 && m.notch>b; });
+  if(zaSzerokie.length){
+    const maxN=Math.max.apply(null, zaSzerokie.map(function(m){return m.notch;}));
+    const bazaMax=zaSzerokie.filter(function(m){return m.notch===maxN;})[0].baza||band;
+    {
+      const katM=zaSzerokie.filter(function(m){return m.notch===maxN;})[0].kat;
+      const half=(katM&&isFinite(katM))? (katM/2) : ((theta&&isFinite(theta))? (theta/2) : null);
+      out.push('Wyciecie V ma '+fmt(maxN)+' '+ul()+', a material w tym miejscu tylko '+fmt(bazaMax)+' '+ul()+
         ' \u2014 klin nie miesci sie w calosci. Przy tym kacie jednym zagieciem tego nie zrobisz: '+
         'rozbij je na <b>dwa zagiecia po '+(half!=null? (String(+half.toFixed(1)).replace('.',',')+'\u00b0') : 'polowie kata')+
         '</b> (modul "Kolano" z liczba zagiec 2) albo zmniejsz kat.');
@@ -3035,24 +3076,36 @@ function checkPlan(r, theta){
   return out;
 }
 
-function spanInfo(r){
+/* Os koryta w 3D. Przy trojniku, redukcji i rzedzie koryt r.shape.pts to OBRYS
+   rysunku, a nie os — wczesniej z obrysu wychodzily "ramiona" i "sciete narozniki"
+   przy elementach prostych. Os bierzemy z r.paths (glowne koryto), a gdy jej
+   nie ma — z lamanej rysunku (widok z boku = os pionowa). */
+function osTrasy(r){
+  if(r.paths && r.paths.length && r.paths[0].pts && r.paths[0].pts.length>1)
+    return r.paths[0].pts.map(function(q){ return {x:q.x, y:q.y||0, z:q.z||0}; });
   const pts=(r.shape&&r.shape.pts)||[];
-  if(pts.length<2 || !isFinite(r.total)) return null;
-  let mnx=1e12,mxx=-1e12,mny=1e12,mxy=-1e12;
-  pts.forEach(function(p){
-    mnx=Math.min(mnx,p.x); mxx=Math.max(mxx,p.x);
-    mny=Math.min(mny,p.y); mxy=Math.max(mxy,p.y);
+  const pion=!!(r.shape&&r.shape.flipY);
+  return pts.map(function(p){ return pion? {x:p.x,y:0,z:p.y} : {x:p.x,y:p.y,z:0}; });
+}
+function spanInfo(r){
+  const pts=osTrasy(r).filter(function(p,i,a){
+    return i===0 || Math.hypot(p.x-a[i-1].x, p.y-a[i-1].y, p.z-a[i-1].z)>1e-6;
   });
-  const spanX=mxx-mnx, spanY=mxy-mny;
+  if(pts.length<2 || !isFinite(r.total)) return null;
+  let mn={x:1e12,y:1e12,z:1e12}, mx={x:-1e12,y:-1e12,z:-1e12};
+  pts.forEach(function(p){
+    mn.x=Math.min(mn.x,p.x); mx.x=Math.max(mx.x,p.x);
+    mn.y=Math.min(mn.y,p.y); mx.y=Math.max(mx.y,p.y);
+    mn.z=Math.min(mn.z,p.z); mx.z=Math.max(mx.z,p.z);
+  });
+  const spanX=mx.x-mn.x, spanY=mx.y-mn.y, spanZ=mx.z-mn.z;
   // czy trasa konczy sie w tym samym kierunku, w ktorym sie zaczela?
-  const d0={x:pts[1].x-pts[0].x, y:pts[1].y-pts[0].y};
   const n=pts.length;
-  const d1={x:pts[n-1].x-pts[n-2].x, y:pts[n-1].y-pts[n-2].y};
-  const l0=Math.hypot(d0.x,d0.y)||1, l1=Math.hypot(d1.x,d1.y)||1;
-  const cosang=(d0.x*d1.x+d0.y*d1.y)/(l0*l1);
-  const straight=cosang>0.92;              // ten sam kierunek = bajonet/most
-  const equiv=straight? spanX : (spanX+spanY);
-  return {spanX:spanX, spanY:spanY, straight:straight, equiv:equiv, loss:r.total-equiv};
+  const d0=V3.sub(pts[1],pts[0]), d1=V3.sub(pts[n-1],pts[n-2]);
+  const cosang=V3.dot(d0,d1)/((V3.len(d0)||1)*(V3.len(d1)||1));
+  const straight=cosang>0.92;              // ten sam kierunek = bajonet/most/element prosty
+  const equiv=straight? spanX : (spanX+spanY+spanZ);
+  return {spanX:spanX, spanY:spanY, spanZ:spanZ, straight:straight, equiv:equiv, loss:r.total-equiv};
 }
 
 /* Rozkroj — ile odcinkow naprawde zejdzie. Dzielenie sumy przez dlugosc
@@ -3363,7 +3416,8 @@ function drawView(onlyOut){
       if(sp){
         const zost=STOCK-sp.loss;
         out+='<div class="kpi"><div class="k">Zuzycie koryta</div><div class="v">'+fmt(r.total)+' <small>'+ul()+'</small></div>'+
-              '<div class="h">'+(sp.loss>=0? ('w tym '+fmt(sp.loss)+' straty na zagieciach')
+              '<div class="h">'+(Math.abs(sp.loss)<0.5? 'bez strat na zagieciach'
+                                 : sp.loss>0? ('w tym '+fmt(sp.loss)+' straty na zagieciach')
                                            : ('o '+fmt(-sp.loss)+' mniej niz ramiona — sciete narozniki skracaja droge'))+'</div></div>'+
              '<div class="kpi"><div class="k">'+(sp.straight?'Rozpietosc zabudowy':'Ramiona razem')+'</div>'+
               '<div class="v">'+fmt(sp.equiv)+' <small>'+ul()+'</small></div>'+
@@ -3376,7 +3430,9 @@ function drawView(onlyOut){
       if(sp){
         out+='<div class="note">Material sie nie skraca &mdash; zmienia sie <b>rozpietosc</b>. '+
           (sp.straight
-            ? ('Bajonet biegnie po skosie, wiec z kazdego odcinka ubywa <b>'+fmt(sp.loss)+' '+ul()+'</b> zabudowy.')
+            ? (Math.abs(sp.loss)<0.5
+                ? 'Element biegnie prosto, wiec rozpietosc zabudowy rowna sie dlugosci materialu.'
+                : ('Bajonet biegnie po skosie, wiec z kazdego odcinka ubywa <b>'+fmt(sp.loss)+' '+ul()+'</b> zabudowy.'))
             : 'Sciete narozniki skracaja droge, wiec ramiona sumuja sie do wiecej niz dlugosc materialu.')+
           ' Wymiary gabarytowe sa mierzone po zewnetrznych krawedziach, z burtami.</div>';
       }
@@ -3480,7 +3536,10 @@ function krokiHTML(kroki){
   return s;
 }
 
-function fmtIn(x){ const s=String(x); return s.replace('.',','); }
+function fmtIn(x){
+  if(typeof x==='number' && isFinite(x)) x=+x.toFixed(3);   // 200,00000000000003 -> 200
+  return String(x).replace('.',',');
+}
 function nz(x){ const n=num(x); return isFinite(n)?n:0; }
 function parseAng(x){ const n=num(x); return (isFinite(n)&&n>0&&n<180)?n:45; }
 
@@ -3560,7 +3619,27 @@ function bindView(r){
   bindOut(r);
 }
 
+/* Rysunek na pelnym ekranie — na telefonie w ramce jest pomniejszony. */
+function pokazRysunek(box){
+  const svg=box.querySelector('svg'); if(!svg) return;
+  const karta=box.closest('.card'), h2=karta && karta.querySelector('h2');
+  const d=document.createElement('div');
+  d.className='svgfull';
+  d.innerHTML='<div class="bar"><b>'+esc(h2? h2.textContent : 'Rysunek')+
+    '<small style="display:block;font-weight:400;color:var(--dim);font-size:11.5px">przesun palcem w bok &middot; najlepiej obroc telefon poziomo</small></b>'+
+    '<button class="btn p" id="svgZamknij">Zamknij</button></div><div class="sc"></div>';
+  d.querySelector('.sc').appendChild(svg.cloneNode(true));
+  document.body.appendChild(d);
+  document.body.classList.add('nofull');
+  const zamknij=function(){ document.body.classList.remove('nofull'); if(d.parentNode) d.parentNode.removeChild(d); };
+  q('svgZamknij').onclick=zamknij;
+  window.addEventListener('hashchange', zamknij, {once:true});   // gest "wstecz" tez zamyka
+}
 function bindOut(r){
+  q('view').querySelectorAll('.svgbox').forEach(function(box){
+    if(!box.querySelector('.lupa')) box.insertAdjacentHTML('beforeend','<span class="lupa">stuknij, aby powiekszyc</span>');
+    box.onclick=function(){ pokazRysunek(box); };
+  });
   const cv=q('cv3d');
   if(cv&&r) try{
     const v3=View3D(cv,function(){ return modelFromResult(r); }, function(edit,val,gdzie){
@@ -3569,14 +3648,15 @@ function bindOut(r){
       const stary=q('edit3d'); if(stary) stary.parentNode.removeChild(stary);
       const box=document.createElement('div');
       box.id='edit3d'; box.className='edit3d';
-      box.style.left=Math.max(4, gdzie.x-70)+'px';
+      // ramka ma 150 px — nie moze wyjechac za prawa krawedz modelu na waskim ekranie
+      box.style.left=Math.max(4, Math.min(gdzie.x-70, (cv.clientWidth||320)-156))+'px';
       box.style.top=Math.max(4, gdzie.y-46)+'px';
       // pokazujemy wartosc parametru, nie dlugosc odcinka na ekranie
       let start=val;
       if(edit.skos!==undefined) start=val*Math.sin(R(edit.skos));   // skos -> przesuniecie
       if(edit.minus)            start=start-edit.minus;
       box.innerHTML='<div class="e3-l">'+(edit.opis||'wymiar')+'</div>'+
-        '<input id="edit3dIn" type="text" inputmode="decimal" value="'+fmtIn(fromMM(Math.max(0,start)))+'"/>'+
+        '<input id="edit3dIn" type="text" inputmode="decimal" value="'+fmtIn(+fromMM(Math.max(0,start)).toFixed(UNIT==='mm'?1:2))+'"/>'+
         '<span class="e3-u">'+ul()+'</span>';
       cv.parentNode.appendChild(box);
       const inp=q('edit3dIn'); inp.focus(); inp.select();

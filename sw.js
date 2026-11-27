@@ -2,7 +2,7 @@
    WERSJA jest liczona z zawartosci plikow przy budowaniu (build.py) — kazda
    zmiana aplikacji daje nowy numer, a telefon sam pobiera nowa wersje przy
    nastepnym otwarciu z zasiegiem. */
-const WERSJA = 'kalkulator-tras-760fc7ea2e';
+const WERSJA = 'kalkulator-tras-fe5f0062ec';
 const PLIKI = ['./', './index.html', './manifest.json',
                './ikona-180.png', './ikona-192.png', './ikona-512.png'];
 
